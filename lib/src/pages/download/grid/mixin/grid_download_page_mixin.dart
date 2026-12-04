@@ -230,6 +230,10 @@ class GridGallery extends StatelessWidget {
   final Widget widget;
   final bool parseFromBot;
   final bool isOriginal;
+
+  /// The record only holds pages adopted out of the read cache, so the cover
+  /// carries a CACHE chip instead of the original-image one.
+  final bool isCacheOnly;
   final int? gid;
   final SuperResolutionType? superResolutionType;
   final VoidCallback? onTapWidget;
@@ -244,6 +248,7 @@ class GridGallery extends StatelessWidget {
     required this.widget,
     required this.parseFromBot,
     required this.isOriginal,
+    this.isCacheOnly = false,
     this.gid,
     this.superResolutionType,
     this.onTapWidget,
@@ -327,7 +332,17 @@ class GridGallery extends StatelessWidget {
                       );
               },
             ),
-          if (isOriginal)
+          if (isCacheOnly)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 2),
+              decoration: BoxDecoration(
+                color: UIConfig.backGroundColor(context),
+                borderRadius: BorderRadius.circular(4),
+                border: Border.all(color: UIConfig.onBackGroundColor(context)),
+              ),
+              child: Text('CACHE', style: TextStyle(fontSize: 9, color: UIConfig.onBackGroundColor(context))),
+            )
+          else if (isOriginal)
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 2),
               decoration: BoxDecoration(

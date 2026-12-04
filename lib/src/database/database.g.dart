@@ -3093,6 +3093,16 @@ class $GalleryDownloadedTable extends GalleryDownloaded
           defaultConstraints: GeneratedColumn.constraintIsAlways(
               'CHECK ("download_original_image" IN (0, 1))'),
           defaultValue: const Constant(false));
+  static const VerificationMeta _isCacheOnlyMeta =
+      const VerificationMeta('isCacheOnly');
+  @override
+  late final GeneratedColumn<bool> isCacheOnly = GeneratedColumn<bool>(
+      'is_cache_only', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'CHECK ("is_cache_only" IN (0, 1))'),
+      defaultValue: const Constant(false));
   static const VerificationMeta _priorityMeta =
       const VerificationMeta('priority');
   @override
@@ -3146,6 +3156,7 @@ class $GalleryDownloadedTable extends GalleryDownloaded
         downloadStatusIndex,
         insertTime,
         downloadOriginalImage,
+        isCacheOnly,
         priority,
         sortOrder,
         groupName,
@@ -3240,6 +3251,12 @@ class $GalleryDownloadedTable extends GalleryDownloaded
           downloadOriginalImage.isAcceptableOrUnknown(
               data['download_original_image']!, _downloadOriginalImageMeta));
     }
+    if (data.containsKey('is_cache_only')) {
+      context.handle(
+          _isCacheOnlyMeta,
+          isCacheOnly.isAcceptableOrUnknown(
+              data['is_cache_only']!, _isCacheOnlyMeta));
+    }
     if (data.containsKey('priority')) {
       context.handle(_priorityMeta,
           priority.isAcceptableOrUnknown(data['priority']!, _priorityMeta));
@@ -3307,6 +3324,8 @@ class $GalleryDownloadedTable extends GalleryDownloaded
       downloadOriginalImage: attachedDatabase.typeMapping.read(
           DriftSqlType.bool,
           data['${effectivePrefix}download_original_image'])!,
+      isCacheOnly: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}is_cache_only'])!,
       priority: attachedDatabase.typeMapping
           .read(DriftSqlType.int, data['${effectivePrefix}priority'])!,
       sortOrder: attachedDatabase.typeMapping
@@ -3342,6 +3361,12 @@ class GalleryDownloadedData extends DataClass
   final int downloadStatusIndex;
   final String insertTime;
   final bool downloadOriginalImage;
+
+  /// True for records created by adopting pages that were already read (and
+  /// therefore already sitting in the image cache) instead of downloading
+  /// them. Such a gallery is incomplete by definition: only the pages the user
+  /// actually saw have bytes on disk. Cleared once every page is downloaded.
+  final bool isCacheOnly;
   final int priority;
   final int sortOrder;
   final String groupName;
@@ -3365,6 +3390,7 @@ class GalleryDownloadedData extends DataClass
       required this.downloadStatusIndex,
       required this.insertTime,
       required this.downloadOriginalImage,
+      required this.isCacheOnly,
       required this.priority,
       required this.sortOrder,
       required this.groupName,
@@ -3390,6 +3416,7 @@ class GalleryDownloadedData extends DataClass
     map['download_status_index'] = Variable<int>(downloadStatusIndex);
     map['insert_time'] = Variable<String>(insertTime);
     map['download_original_image'] = Variable<bool>(downloadOriginalImage);
+    map['is_cache_only'] = Variable<bool>(isCacheOnly);
     map['priority'] = Variable<int>(priority);
     map['sort_order'] = Variable<int>(sortOrder);
     map['group_name'] = Variable<String>(groupName);
@@ -3421,6 +3448,7 @@ class GalleryDownloadedData extends DataClass
       downloadStatusIndex: Value(downloadStatusIndex),
       insertTime: Value(insertTime),
       downloadOriginalImage: Value(downloadOriginalImage),
+      isCacheOnly: Value(isCacheOnly),
       priority: Value(priority),
       sortOrder: Value(sortOrder),
       groupName: Value(groupName),
@@ -3453,6 +3481,7 @@ class GalleryDownloadedData extends DataClass
       insertTime: serializer.fromJson<String>(json['insertTime']),
       downloadOriginalImage:
           serializer.fromJson<bool>(json['downloadOriginalImage']),
+      isCacheOnly: serializer.fromJson<bool>(json['isCacheOnly']),
       priority: serializer.fromJson<int>(json['priority']),
       sortOrder: serializer.fromJson<int>(json['sortOrder']),
       groupName: serializer.fromJson<String>(json['groupName']),
@@ -3477,6 +3506,7 @@ class GalleryDownloadedData extends DataClass
       'downloadStatusIndex': serializer.toJson<int>(downloadStatusIndex),
       'insertTime': serializer.toJson<String>(insertTime),
       'downloadOriginalImage': serializer.toJson<bool>(downloadOriginalImage),
+      'isCacheOnly': serializer.toJson<bool>(isCacheOnly),
       'priority': serializer.toJson<int>(priority),
       'sortOrder': serializer.toJson<int>(sortOrder),
       'groupName': serializer.toJson<String>(groupName),
@@ -3499,6 +3529,7 @@ class GalleryDownloadedData extends DataClass
           int? downloadStatusIndex,
           String? insertTime,
           bool? downloadOriginalImage,
+          bool? isCacheOnly,
           int? priority,
           int? sortOrder,
           String? groupName,
@@ -3521,6 +3552,7 @@ class GalleryDownloadedData extends DataClass
         insertTime: insertTime ?? this.insertTime,
         downloadOriginalImage:
             downloadOriginalImage ?? this.downloadOriginalImage,
+        isCacheOnly: isCacheOnly ?? this.isCacheOnly,
         priority: priority ?? this.priority,
         sortOrder: sortOrder ?? this.sortOrder,
         groupName: groupName ?? this.groupName,
@@ -3553,6 +3585,8 @@ class GalleryDownloadedData extends DataClass
       downloadOriginalImage: data.downloadOriginalImage.present
           ? data.downloadOriginalImage.value
           : this.downloadOriginalImage,
+      isCacheOnly:
+          data.isCacheOnly.present ? data.isCacheOnly.value : this.isCacheOnly,
       priority: data.priority.present ? data.priority.value : this.priority,
       sortOrder: data.sortOrder.present ? data.sortOrder.value : this.sortOrder,
       groupName: data.groupName.present ? data.groupName.value : this.groupName,
@@ -3581,6 +3615,7 @@ class GalleryDownloadedData extends DataClass
           ..write('downloadStatusIndex: $downloadStatusIndex, ')
           ..write('insertTime: $insertTime, ')
           ..write('downloadOriginalImage: $downloadOriginalImage, ')
+          ..write('isCacheOnly: $isCacheOnly, ')
           ..write('priority: $priority, ')
           ..write('sortOrder: $sortOrder, ')
           ..write('groupName: $groupName, ')
@@ -3605,6 +3640,7 @@ class GalleryDownloadedData extends DataClass
       downloadStatusIndex,
       insertTime,
       downloadOriginalImage,
+      isCacheOnly,
       priority,
       sortOrder,
       groupName,
@@ -3627,6 +3663,7 @@ class GalleryDownloadedData extends DataClass
           other.downloadStatusIndex == this.downloadStatusIndex &&
           other.insertTime == this.insertTime &&
           other.downloadOriginalImage == this.downloadOriginalImage &&
+          other.isCacheOnly == this.isCacheOnly &&
           other.priority == this.priority &&
           other.sortOrder == this.sortOrder &&
           other.groupName == this.groupName &&
@@ -3649,6 +3686,7 @@ class GalleryDownloadedCompanion
   final Value<int> downloadStatusIndex;
   final Value<String> insertTime;
   final Value<bool> downloadOriginalImage;
+  final Value<bool> isCacheOnly;
   final Value<int> priority;
   final Value<int> sortOrder;
   final Value<String> groupName;
@@ -3668,6 +3706,7 @@ class GalleryDownloadedCompanion
     this.downloadStatusIndex = const Value.absent(),
     this.insertTime = const Value.absent(),
     this.downloadOriginalImage = const Value.absent(),
+    this.isCacheOnly = const Value.absent(),
     this.priority = const Value.absent(),
     this.sortOrder = const Value.absent(),
     this.groupName = const Value.absent(),
@@ -3688,6 +3727,7 @@ class GalleryDownloadedCompanion
     required int downloadStatusIndex,
     required String insertTime,
     this.downloadOriginalImage = const Value.absent(),
+    this.isCacheOnly = const Value.absent(),
     required int priority,
     this.sortOrder = const Value.absent(),
     required String groupName,
@@ -3717,6 +3757,7 @@ class GalleryDownloadedCompanion
     Expression<int>? downloadStatusIndex,
     Expression<String>? insertTime,
     Expression<bool>? downloadOriginalImage,
+    Expression<bool>? isCacheOnly,
     Expression<int>? priority,
     Expression<int>? sortOrder,
     Expression<String>? groupName,
@@ -3740,6 +3781,7 @@ class GalleryDownloadedCompanion
       if (insertTime != null) 'insert_time': insertTime,
       if (downloadOriginalImage != null)
         'download_original_image': downloadOriginalImage,
+      if (isCacheOnly != null) 'is_cache_only': isCacheOnly,
       if (priority != null) 'priority': priority,
       if (sortOrder != null) 'sort_order': sortOrder,
       if (groupName != null) 'group_name': groupName,
@@ -3762,6 +3804,7 @@ class GalleryDownloadedCompanion
       Value<int>? downloadStatusIndex,
       Value<String>? insertTime,
       Value<bool>? downloadOriginalImage,
+      Value<bool>? isCacheOnly,
       Value<int>? priority,
       Value<int>? sortOrder,
       Value<String>? groupName,
@@ -3782,6 +3825,7 @@ class GalleryDownloadedCompanion
       insertTime: insertTime ?? this.insertTime,
       downloadOriginalImage:
           downloadOriginalImage ?? this.downloadOriginalImage,
+      isCacheOnly: isCacheOnly ?? this.isCacheOnly,
       priority: priority ?? this.priority,
       sortOrder: sortOrder ?? this.sortOrder,
       groupName: groupName ?? this.groupName,
@@ -3832,6 +3876,9 @@ class GalleryDownloadedCompanion
       map['download_original_image'] =
           Variable<bool>(downloadOriginalImage.value);
     }
+    if (isCacheOnly.present) {
+      map['is_cache_only'] = Variable<bool>(isCacheOnly.value);
+    }
     if (priority.present) {
       map['priority'] = Variable<int>(priority.value);
     }
@@ -3868,6 +3915,7 @@ class GalleryDownloadedCompanion
           ..write('downloadStatusIndex: $downloadStatusIndex, ')
           ..write('insertTime: $insertTime, ')
           ..write('downloadOriginalImage: $downloadOriginalImage, ')
+          ..write('isCacheOnly: $isCacheOnly, ')
           ..write('priority: $priority, ')
           ..write('sortOrder: $sortOrder, ')
           ..write('groupName: $groupName, ')
@@ -7276,6 +7324,7 @@ abstract class _$AppDb extends GeneratedDatabase {
         idxUrl,
         idxGroupId,
         idxTarget,
+        lIdxUTime
       ];
 }
 
@@ -8753,6 +8802,7 @@ typedef $$GalleryDownloadedTableCreateCompanionBuilder
   required int downloadStatusIndex,
   required String insertTime,
   Value<bool> downloadOriginalImage,
+  Value<bool> isCacheOnly,
   required int priority,
   Value<int> sortOrder,
   required String groupName,
@@ -8774,6 +8824,7 @@ typedef $$GalleryDownloadedTableUpdateCompanionBuilder
   Value<int> downloadStatusIndex,
   Value<String> insertTime,
   Value<bool> downloadOriginalImage,
+  Value<bool> isCacheOnly,
   Value<int> priority,
   Value<int> sortOrder,
   Value<String> groupName,
@@ -8850,6 +8901,9 @@ class $$GalleryDownloadedTableFilterComposer
   ColumnFilters<bool> get downloadOriginalImage => $composableBuilder(
       column: $table.downloadOriginalImage,
       builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get isCacheOnly => $composableBuilder(
+      column: $table.isCacheOnly, builder: (column) => ColumnFilters(column));
 
   ColumnFilters<int> get priority => $composableBuilder(
       column: $table.priority, builder: (column) => ColumnFilters(column));
@@ -8941,6 +8995,9 @@ class $$GalleryDownloadedTableOrderingComposer
       column: $table.downloadOriginalImage,
       builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<bool> get isCacheOnly => $composableBuilder(
+      column: $table.isCacheOnly, builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<int> get priority => $composableBuilder(
       column: $table.priority, builder: (column) => ColumnOrderings(column));
 
@@ -9006,6 +9063,9 @@ class $$GalleryDownloadedTableAnnotationComposer
 
   GeneratedColumn<bool> get downloadOriginalImage => $composableBuilder(
       column: $table.downloadOriginalImage, builder: (column) => column);
+
+  GeneratedColumn<bool> get isCacheOnly => $composableBuilder(
+      column: $table.isCacheOnly, builder: (column) => column);
 
   GeneratedColumn<int> get priority =>
       $composableBuilder(column: $table.priority, builder: (column) => column);
@@ -9084,6 +9144,7 @@ class $$GalleryDownloadedTableTableManager extends RootTableManager<
             Value<int> downloadStatusIndex = const Value.absent(),
             Value<String> insertTime = const Value.absent(),
             Value<bool> downloadOriginalImage = const Value.absent(),
+            Value<bool> isCacheOnly = const Value.absent(),
             Value<int> priority = const Value.absent(),
             Value<int> sortOrder = const Value.absent(),
             Value<String> groupName = const Value.absent(),
@@ -9104,6 +9165,7 @@ class $$GalleryDownloadedTableTableManager extends RootTableManager<
             downloadStatusIndex: downloadStatusIndex,
             insertTime: insertTime,
             downloadOriginalImage: downloadOriginalImage,
+            isCacheOnly: isCacheOnly,
             priority: priority,
             sortOrder: sortOrder,
             groupName: groupName,
@@ -9124,6 +9186,7 @@ class $$GalleryDownloadedTableTableManager extends RootTableManager<
             required int downloadStatusIndex,
             required String insertTime,
             Value<bool> downloadOriginalImage = const Value.absent(),
+            Value<bool> isCacheOnly = const Value.absent(),
             required int priority,
             Value<int> sortOrder = const Value.absent(),
             required String groupName,
@@ -9144,6 +9207,7 @@ class $$GalleryDownloadedTableTableManager extends RootTableManager<
             downloadStatusIndex: downloadStatusIndex,
             insertTime: insertTime,
             downloadOriginalImage: downloadOriginalImage,
+            isCacheOnly: isCacheOnly,
             priority: priority,
             sortOrder: sortOrder,
             groupName: groupName,
@@ -11051,6 +11115,7 @@ typedef $$SmartCacheStatTableProcessedTableManager = ProcessedTableManager<
     ),
     SmartCacheStatData,
     PrefetchHooks Function()>;
+
 class $AppDbManager {
   final _$AppDb _db;
   $AppDbManager(this._db);

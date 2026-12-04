@@ -33,10 +33,12 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 import '../../model/detail_page_info.dart';
 import '../../model/gallery_image.dart';
 import '../../model/read_page_info.dart';
+import '../../setting/download_setting.dart';
 import '../../network/eh_request.dart';
 import '../../routes/routes.dart';
 import '../../service/local_config_service.dart';
 import '../../service/log.dart';
+import '../../service/gallery_download/gallery_download_service.dart';
 import '../../service/gallery_download/gallery_images_retainer.dart';
 import '../../service/read_progress_service.dart';
 import '../../setting/preference_setting.dart';
@@ -133,6 +135,10 @@ class ReadPageLogic extends GetxController with WidgetsBindingObserver, GalleryI
 
   final int normalPriority = 10000;
 
+  /// Repeat a cache adoption attempt after this many additionally viewed pages
+  /// when the previous one did not create a record.
+  static const int _cacheAdoptionRetryStep = 5;
+
   bool inited = false;
   Completer<void> delayInitCompleter = Completer<void>();
 
@@ -151,6 +157,10 @@ class ReadPageLogic extends GetxController with WidgetsBindingObserver, GalleryI
     }
 
     WidgetsBinding.instance.addObserver(this);
+
+    /// The page the reader opens on counts as viewed, so a gallery opened at
+    /// its last recorded position is not treated as "nothing read yet".
+    state.viewedPages.add(state.readPageInfo.initialIndex);
 
     Timer(const Duration(milliseconds: 120), () {
       if (inited && !delayInitCompleter.isCompleted) {
@@ -293,6 +303,15 @@ class ReadPageLogic extends GetxController with WidgetsBindingObserver, GalleryI
 
   @override
   void onClose() {
+    /// Fold anything read after the auto-save fired into the download record,
+    /// so completing it later does not re-fetch pages that are already cached.
+    /// Only online reading has pages that live in the image cache.
+    final Map<int, GalleryImage?> images = _currentImages();
+    final int? onlineGid = state.readPageInfo.gid;
+    if (onlineGid != null && state.readPageInfo.mode == ReadMode.online && images.isNotEmpty) {
+      unawaited(galleryDownloadService.absorbCachedPages(gid: onlineGid, images: images));
+    }
+
     super.onClose();
 
     WidgetsBinding.instance.removeObserver(this);
@@ -934,7 +953,90 @@ class ReadPageLogic extends GetxController with WidgetsBindingObserver, GalleryI
     switchGalleryHandler!.call(readPageInfo);
   }
 
+  /// Turn the pages that are already in the image cache into a download record
+  /// once the user has really looked at [DownloadSetting.autoSaveCachedThreshold]
+  /// percent of the gallery. Never downloads anything and never touches an
+  /// existing record.
+  void _maybeAutoSaveCachedPages() {
+    if (state.readPageInfo.mode != ReadMode.online) {
+      return;
+    }
+    final int? gid = state.readPageInfo.gid;
+    if (gid == null || galleryDownloadService.containGallery(gid)) {
+      return;
+    }
+    if (downloadSetting.autoSaveCachedAsDownload.isFalse) {
+      return;
+    }
+    if (state.cacheAdoptionInFlight) {
+      return;
+    }
+
+    final int pageCount = state.readPageInfo.pageCount;
+    if (pageCount <= 0) {
+      return;
+    }
+
+    final int viewed = state.viewedPages.length;
+    final int threshold = downloadSetting.autoSaveCachedThreshold.value;
+    if (viewed * 100 < threshold * pageCount) {
+      return;
+    }
+
+    /// First attempt as soon as the threshold is crossed; later ones only after
+    /// [_cacheAdoptionRetryStep] more pages. The bytes of the page just shown
+    /// may still be in flight, and a gallery without any cached page would
+    /// otherwise be retried on every single page turn.
+    if (state.cacheAdoptionAttemptedAtPageCount > 0 && viewed - state.cacheAdoptionAttemptedAtPageCount < _cacheAdoptionRetryStep) {
+      return;
+    }
+
+    state.cacheAdoptionInFlight = true;
+    state.cacheAdoptionAttemptedAtPageCount = viewed;
+    unawaited(_autoSaveCachedPages(gid));
+  }
+
+  Future<void> _autoSaveCachedPages(int gid) async {
+    try {
+      GalleryDownloadRequest? request = await cacheAdoptionRequestFromHistory(
+        gid: gid,
+        token: state.readPageInfo.token,
+        title: state.readPageInfo.galleryTitle,
+        galleryUrl: state.readPageInfo.galleryUrl,
+        pageCount: state.readPageInfo.pageCount,
+      );
+      if (request == null) {
+        return;
+      }
+
+      CacheAdoptionResult result = await galleryDownloadService.adoptCachedPages(request: request, images: _currentImages());
+      if (result.alreadyDownloaded) {
+        return;
+      }
+      if (result.changed) {
+        log.info('Auto-saved ${result.adoptedCount} cached pages as download for $gid');
+      }
+    } catch (e, st) {
+      log.error('Auto save cached pages failed, gid: $gid', e, st);
+    } finally {
+      state.cacheAdoptionInFlight = false;
+    }
+  }
+
+  /// Snapshot of the pages whose image URL is known, keyed by serialNo. The
+  /// adoption service uses the url as the image cache key.
+  Map<int, GalleryImage?> _currentImages() {
+    final List<GalleryImage?> images = state.images;
+    return <int, GalleryImage?>{
+      for (int index = 0; index < images.length; index++)
+        if (images[index] != null) index: images[index],
+    };
+  }
+
   void recordReadProgress(int index) {
+    state.viewedPages.add(index);
+    _maybeAutoSaveCachedPages();
+
     /// left the first or last page
     if (state.switchGalleryHint != null && index != state.readPageInfo.currentImageIndex) {
       hideSwitchGalleryHint();

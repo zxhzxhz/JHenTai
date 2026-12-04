@@ -30,6 +30,22 @@ class HistoryService with JHLifeCircleBeanErrorCatch implements JHLifeCircleBean
     return historys.map<GalleryHistoryModel>((h) => GalleryHistoryModel.fromJson(jsonDecode(h.jsonBody))).toList();
   }
 
+  /// Full metadata snapshot of one gallery, read from history. Used by cache
+  /// adoption, which needs category/uploader/publishTime/tags that the read
+  /// page itself does not carry. Null when the gallery has no history row.
+  Future<GalleryHistoryModel?> getByGid(int gid) async {
+    GalleryHistoryV2Data? history = await GalleryHistoryDao.selectByGid(gid);
+    if (history == null) {
+      return null;
+    }
+    try {
+      return GalleryHistoryModel.fromJson(jsonDecode(history.jsonBody));
+    } catch (e) {
+      log.error('Parse history failed, gid: $gid', e);
+      return null;
+    }
+  }
+
   Future<List<GalleryHistoryV2Data>> getLatest10000RawHistory() async {
     return appDb.managers.galleryHistoryV2.orderBy((o) => o.lastReadTime.desc() & o.gid.desc()).limit(10000).get();
   }

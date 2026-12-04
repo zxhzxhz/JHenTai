@@ -175,6 +175,7 @@ class _GalleryMetadataStore {
 
       /// compatible with new field
       (metadata['gallery'] as Map).putIfAbsent('downloadOriginalImage', () => false);
+      (metadata['gallery'] as Map).putIfAbsent('isCacheOnly', () => false);
       (metadata['gallery'] as Map).putIfAbsent('sortOrder', () => 0);
       if ((metadata['gallery'] as Map)['insertTime'] == null) {
         (metadata['gallery'] as Map)['insertTime'] = DateTime.now().toString();

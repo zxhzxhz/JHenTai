@@ -359,11 +359,21 @@ class GalleryListDownloadPage extends StatelessWidget with Scroll2TopPageMixin, 
   }
 
   Widget _buildIsOriginal(BuildContext context, GalleryDownloadInfo gallery) {
+    /// A record adopted from the reading cache shows CACHE until every page is
+    /// on disk; only then it behaves (and is labelled) like a normal download.
+    if (gallery.isCacheOnly) {
+      return _buildBadge(context, 'CACHE');
+    }
+
     bool isOriginal = gallery.downloadOriginalImage;
     if (!isOriginal) {
       return const SizedBox();
     }
 
+    return _buildBadge(context, 'original'.tr);
+  }
+
+  Widget _buildBadge(BuildContext context, String text) {
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 6),
       padding: const EdgeInsets.symmetric(horizontal: 2),
@@ -372,7 +382,7 @@ class GalleryListDownloadPage extends StatelessWidget with Scroll2TopPageMixin, 
         border: Border.all(color: UIConfig.resumePauseButtonColor(context)),
       ),
       child: Text(
-        'original'.tr,
+        text,
         style: TextStyle(color: UIConfig.resumePauseButtonColor(context), fontWeight: FontWeight.bold, fontSize: 9),
       ),
     );
@@ -436,6 +446,19 @@ class GalleryListDownloadPage extends StatelessWidget with Scroll2TopPageMixin, 
   }
 
   Widget _buildButton(BuildContext context, GalleryDownloadInfo gallery) {
+    GalleryDownloadInfo? info = logic.downloadService.galleryDownloadInfos[gallery.gid];
+
+    /// Cache-only records have nothing to resume: the button refreshes them.
+    if (info != null && info.isCacheOnly) {
+      return GetBuilder<GalleryDownloadService>(
+        id: '${logic.downloadService.galleryDownloadProgressId}::${gallery.gid}',
+        builder: (_) => GestureDetector(
+          onTap: () => logic.handleRefreshCacheDownload(gallery),
+          child: Icon(Icons.refresh, size: 26, color: UIConfig.resumePauseButtonColor(context)),
+        ),
+      );
+    }
+
     return GetBuilder<GalleryDownloadService>(
       id: '${logic.downloadService.galleryDownloadProgressId}::${gallery.gid}',
       builder: (_) {

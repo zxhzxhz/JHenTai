@@ -68,7 +68,7 @@ class AppDb extends _$AppDb {
   AppDb() : super(_openConnection());
 
   @override
-  int get schemaVersion => 26;
+  int get schemaVersion => 27;
 
   @override
   MigrationStrategy get migration {
@@ -167,6 +167,23 @@ class AppDb extends _$AppDb {
               await m.alterTable(TableMigration(archiveDownloaded, newColumns: [archiveDownloaded.sanitizedTitle]));
               await m.alterTable(TableMigration(galleryDownloaded, newColumns: [galleryDownloaded.sanitizedTitle]));
               await _backfillSanitizedTitles();
+            }
+            if (from < 27) {
+              /// Mark galleries whose record was created by adopting the pages
+              /// already present in the read cache, so the download list can
+              /// badge them and offer a refresh action. Uses the same
+              /// table-rebuild helper as the other columns added to this table
+              /// (a NOT NULL column with a default cannot be added in place).
+              try {
+                await m.alterTable(TableMigration(galleryDownloaded, newColumns: [galleryDownloaded.isCacheOnly]));
+              } on SqliteException catch (e) {
+                log.warning('Add isCacheOnly column failed: ${e.message}');
+                if (e.extendedResultCode == SqlError.SQLITE_ERROR && e.message.contains('duplicate column name')) {
+                  log.warning('Ignore duplicate column name error: ${e.message}');
+                } else {
+                  rethrow;
+                }
+              }
             }
             if (from < 26) {
               /// Smart cache usage stats for pages and images, used by the

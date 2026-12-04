@@ -6,6 +6,7 @@ import 'package:jhentai/src/mixin/scroll_to_top_logic_mixin.dart';
 import 'package:jhentai/src/mixin/update_global_gallery_status_logic_mixin.dart';
 import 'package:jhentai/src/service/super_resolution_service.dart';
 import 'package:jhentai/src/setting/super_resolution_setting.dart';
+import 'package:jhentai/src/setting/user_setting.dart';
 
 import '../../../../database/database.dart';
 import '../../../../routes/routes.dart';
@@ -18,6 +19,7 @@ import '../../../../utils/read_page_info_util.dart';
 import '../../../../utils/route_util.dart';
 import '../../../../utils/toast_util.dart';
 import '../../../../widget/eh_alert_dialog.dart';
+import '../../../../widget/eh_cache_refresh_dialog.dart';
 import '../../../../widget/eh_context_menu.dart';
 import '../../../../widget/eh_download_dialog.dart';
 import '../basic/multi_select/multi_select_download_page_logic_mixin.dart';
@@ -34,6 +36,40 @@ mixin GalleryDownloadPageLogicMixin on GetxController
     }
     bool? result = await Get.dialog(EHDialog(title: title, content: content));
     return result == true;
+  }
+
+  /// Refresh action of a record that was created from reading cache: either
+  /// complete it cheaply (only the pages that are neither cached nor
+  /// downloaded) or throw the adopted copy away and re-download everything at
+  /// original resolution.
+  Future<void> handleRefreshCacheDownload(GalleryDownloadInfo gallery) async {
+    GalleryDownloadInfo? info = downloadService.galleryDownloadInfos[gallery.gid];
+    if (info == null) {
+      return;
+    }
+
+    CacheRefreshChoice? choice = await Get.dialog(
+      EHCacheRefreshDialog(
+        downloadedCount: info.downloadProgress.curCount,
+        totalCount: info.pageCount,
+      ),
+    );
+    if (choice == null) {
+      return;
+    }
+
+    switch (choice) {
+      case CacheRefreshChoice.continueDownload:
+        await downloadService.continueCacheOnlyDownload(info);
+        break;
+      case CacheRefreshChoice.originalDownload:
+        if (!userSetting.hasLoggedIn()) {
+          toast('needLoginToOperate'.tr);
+          return;
+        }
+        await downloadService.redownloadAsOriginal(info);
+        break;
+    }
   }
 
   Future<void> handleChangeGroup(GalleryDownloadInfo gallery) async {

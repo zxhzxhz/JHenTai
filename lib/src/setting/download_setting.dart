@@ -35,6 +35,16 @@ class DownloadSetting with JHLifeCircleBeanWithConfigStorage implements JHLifeCi
   RxBool deleteArchiveFileAfterDownload = true.obs;
   RxBool restoreTasksAutomatically = false.obs;
 
+  /// Turn the pages already sitting in the read cache into a real download
+  /// record once the user has actually looked at [autoSaveCachedThreshold]
+  /// percent of the gallery. Off by default: it silently grows the download
+  /// library, so it stays opt-in.
+  RxBool autoSaveCachedAsDownload = false.obs;
+
+  /// Percentage of the gallery (counted in distinct *viewed* pages, not in the
+  /// current page index) at which [autoSaveCachedAsDownload] fires.
+  RxInt autoSaveCachedThreshold = 80.obs;
+
   @override
   ConfigEnum get configEnum => ConfigEnum.downloadSetting;
 
@@ -70,6 +80,8 @@ class DownloadSetting with JHLifeCircleBeanWithConfigStorage implements JHLifeCi
     manageArchiveDownloadConcurrency.value = map['manageArchiveDownloadConcurrency'] ?? manageArchiveDownloadConcurrency.value;
     deleteArchiveFileAfterDownload.value = map['deleteArchiveFileAfterDownload'] ?? deleteArchiveFileAfterDownload.value;
     restoreTasksAutomatically.value = map['restoreTasksAutomatically'] ?? restoreTasksAutomatically.value;
+    autoSaveCachedAsDownload.value = map['autoSaveCachedAsDownload'] ?? autoSaveCachedAsDownload.value;
+    autoSaveCachedThreshold.value = (map['autoSaveCachedThreshold'] ?? autoSaveCachedThreshold.value).clamp(0, 100);
   }
 
   @override
@@ -92,6 +104,8 @@ class DownloadSetting with JHLifeCircleBeanWithConfigStorage implements JHLifeCi
       'manageArchiveDownloadConcurrency': manageArchiveDownloadConcurrency.value,
       'deleteArchiveFileAfterDownload': deleteArchiveFileAfterDownload.value,
       'restoreTasksAutomatically': restoreTasksAutomatically.value,
+      'autoSaveCachedAsDownload': autoSaveCachedAsDownload.value,
+      'autoSaveCachedThreshold': autoSaveCachedThreshold.value,
     });
   }
 
@@ -210,6 +224,18 @@ class DownloadSetting with JHLifeCircleBeanWithConfigStorage implements JHLifeCi
   Future<void> saveManageArchiveDownloadConcurrency(bool value) async {
     log.debug('saveManageArchiveDownloadConcurrency:$value');
     manageArchiveDownloadConcurrency.value = value;
+    await saveBeanConfig();
+  }
+
+  Future<void> saveAutoSaveCachedAsDownload(bool value) async {
+    log.debug('saveAutoSaveCachedAsDownload:$value');
+    autoSaveCachedAsDownload.value = value;
+    await saveBeanConfig();
+  }
+
+  Future<void> saveAutoSaveCachedThreshold(int value) async {
+    log.debug('saveAutoSaveCachedThreshold:$value');
+    autoSaveCachedThreshold.value = value.clamp(0, 100);
     await saveBeanConfig();
   }
 

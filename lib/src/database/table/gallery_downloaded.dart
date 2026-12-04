@@ -32,6 +32,12 @@ class GalleryDownloaded extends Table {
 
   BoolColumn get downloadOriginalImage => boolean().withDefault(const Constant(false))();
 
+  /// True for records created by adopting pages that were already read (and
+  /// therefore already sitting in the image cache) instead of downloading
+  /// them. Such a gallery is incomplete by definition: only the pages the user
+  /// actually saw have bytes on disk. Cleared once every page is downloaded.
+  BoolColumn get isCacheOnly => boolean().withDefault(const Constant(false))();
+
   IntColumn get priority => integer()();
 
   IntColumn get sortOrder => integer().withDefault(const Constant(0))();

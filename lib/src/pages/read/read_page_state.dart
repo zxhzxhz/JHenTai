@@ -54,6 +54,19 @@ class ReadPageState with ScrollStatusListerState {
   String? parseImageHrefErrorMsg;
   late List<String?> parseImageUrlErrorMsg;
 
+  /// Distinct pages that have actually been displayed. Used as the "how much
+  /// of this gallery did the user really read" measure for cache auto-save —
+  /// jumping with the slider to the last page must not count as reading it.
+  final Set<int> viewedPages = <int>{};
+
+  /// True while a "turn cache into a download" attempt is running.
+  bool cacheAdoptionInFlight = false;
+
+  /// Viewed-page count of the last adoption attempt. Pages keep being cached
+  /// while the user reads, so the attempt is repeated every few pages until it
+  /// actually adopts something (or the gallery gets a record).
+  int cacheAdoptionAttemptedAtPageCount = 0;
+
   bool autoMode = false;
   bool isMenuOpen = false;
   bool showTapZoneGuide = false;

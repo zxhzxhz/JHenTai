@@ -30,6 +30,8 @@ import 'package:jhentai/src/model/jh_response/fetch_image_hashes_vo.dart';
 import 'package:jhentai/src/model/jh_response/jh_response.dart';
 import 'package:jhentai/src/network/jh_request.dart';
 import 'package:jhentai/src/service/local_config_service.dart';
+import 'package:jhentai/src/model/gallery_history_model.dart';
+import 'package:jhentai/src/service/history_service.dart';
 import 'package:jhentai/src/service/log.dart';
 import 'package:jhentai/src/service/super_resolution_service.dart';
 import 'package:jhentai/src/setting/download_setting.dart';
@@ -59,6 +61,7 @@ import '../path_service.dart';
 import 'download_path_resolver.dart';
 import 'eh_image_exception_matcher.dart';
 
+part 'gallery_cache_adoption.dart';
 part 'gallery_download_task_runner.dart';
 part 'gallery_metadata_store.dart';
 part 'gallery_upgrade_migrator.dart';
@@ -224,6 +227,7 @@ class GalleryDownloadService extends GetxController with GridBasePageServiceMixi
       downloadStatusIndex: status.index,
       insertTime: DateTime.now().toString(),
       downloadOriginalImage: request.downloadOriginalImage,
+      isCacheOnly: request.isCacheOnly,
       priority: request.priority ?? defaultDownloadGalleryPriority,
       sortOrder: request.sortOrder ?? 0,
       groupName: request.group,
@@ -377,7 +381,12 @@ class GalleryDownloadService extends GetxController with GridBasePageServiceMixi
   }
 
   Future<void> resumeAllDownloadGallery() async {
-    final List<GalleryDownloadInfo> paused = galleryDownloadInfos.values.where((g) => g.downloadProgress.downloadStatus == DownloadStatus.paused).toList();
+    /// Cache-only records are deliberately left out: adopting read cache is not
+    /// a user-initiated download, so "resume all" must not start the missing
+    /// pages on its own. They are completed through the refresh action.
+    final List<GalleryDownloadInfo> paused = galleryDownloadInfos.values
+        .where((g) => g.downloadProgress.downloadStatus == DownloadStatus.paused && !g.isCacheOnly)
+        .toList();
     if (paused.isEmpty) return;
 
     /// Single transaction: bulk gallery status + bulk image status.
@@ -1205,6 +1214,10 @@ class GalleryDownloadService extends GetxController with GridBasePageServiceMixi
       }
       live.speedComputer.dispose();
 
+      /// A record built from cached pages is a normal download once every page
+      /// is on disk — drop the flag so the CACHE badge disappears.
+      await _clearCacheOnlyFlag(live);
+
       /// All images downloaded — evict the full image list. Cover image is
       /// retained for list/grid cover display; full list re-loads on next
       /// read page / detail page open.
@@ -1375,6 +1388,7 @@ class GalleryDownloadService extends GetxController with GridBasePageServiceMixi
       sortOrder: gallery.sortOrder,
       group: gallery.groupName,
       downloadOriginalImage: gallery.downloadOriginalImage,
+      isCacheOnly: gallery.isCacheOnly,
       tags: gallery.tags,
       tagRefreshTime: gallery.tagRefreshTime,
       thumbnailsCountPerPage: SiteSetting.thumbnailsCountPerPage.value,
@@ -1585,6 +1599,11 @@ class GalleryDownloadRequest {
   /// Set when this request is a gallery update from an older version.
   final String? oldVersionGalleryUrl;
 
+  /// True when the record is created from pages that are already in the image
+  /// cache instead of from a download. Only the adopted pages are complete then
+  /// — the rest has to be fetched later ("refresh").
+  final bool isCacheOnly;
+
   /// Optional overrides for service-owned fields. Null = service picks defaults
   /// (sortOrder=0, priority=[defaultDownloadGalleryPriority]). Used by
   /// [reDownloadGallery] to preserve user-assigned sort/priority across
@@ -1608,6 +1627,7 @@ class GalleryDownloadRequest {
     this.oldVersionGalleryUrl,
     this.sortOrder,
     this.priority,
+    this.isCacheOnly = false,
   });
 }
 
@@ -1656,6 +1676,11 @@ class GalleryDownloadInfo implements Comparable<GalleryDownloadInfo> {
   bool downloadOriginalImage;
   String tags;
   String? tagRefreshTime;
+
+  /// True while this record only holds pages adopted out of the read cache.
+  /// Cleared once every page is downloaded; drives the CACHE badge and the
+  /// refresh action in the download list.
+  bool isCacheOnly;
 
   // === Download runtime state ===
   GalleryDownloadProgress downloadProgress;
@@ -1708,6 +1733,7 @@ class GalleryDownloadInfo implements Comparable<GalleryDownloadInfo> {
     required this.downloadOriginalImage,
     required this.tags,
     required this.tagRefreshTime,
+    this.isCacheOnly = false,
     this.uploader,
     required this.publishTime,
     required this.insertTime,
@@ -1889,6 +1915,7 @@ class GalleryDownloadInfo implements Comparable<GalleryDownloadInfo> {
         downloadStatusIndex: downloadProgress.downloadStatus.index,
         insertTime: insertTime,
         downloadOriginalImage: downloadOriginalImage,
+        isCacheOnly: isCacheOnly,
         priority: priority,
         sortOrder: sortOrder,
         groupName: group,
@@ -1916,6 +1943,7 @@ class GalleryDownloadInfo implements Comparable<GalleryDownloadInfo> {
         oldVersionGalleryUrl: oldVersionGalleryUrl,
         sortOrder: sortOrder,
         priority: priority,
+        isCacheOnly: isCacheOnly,
       );
 
   /// 'default' group always sorts last regardless of locale.

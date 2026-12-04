@@ -222,6 +222,7 @@ class GalleryGridDownloadPage extends StatelessWidget with Scroll2TopPageMixin, 
       ),
       parseFromBot: false,
       isOriginal: gallery.downloadOriginalImage,
+      isCacheOnly: gallery.isCacheOnly,
       gid: gallery.gid,
       superResolutionType: SuperResolutionType.gallery,
       onTapWidget: inEditMode ? null : () => logic.handleTapItem(gallery),
@@ -292,6 +293,20 @@ class GalleryGridDownloadPage extends StatelessWidget with Scroll2TopPageMixin, 
   }
 
   GestureDetector _buildActionButton(GalleryDownloadInfo gallery, GalleryDownloadProgress downloadProgress, GalleryDownloadSpeedComputer speedComputer) {
+    /// Cache-only records have nothing to resume: the button refreshes them
+    /// (complete the missing pages, or restart at original quality).
+    if (gallery.isCacheOnly) {
+      return GestureDetector(
+        onTap: () => logic.handleRefreshCacheDownload(gallery),
+        child: Center(
+          child: GetBuilder<GalleryDownloadService>(
+            id: '${logic.downloadService.galleryDownloadProgressId}::${gallery.gid}',
+            builder: (_) => Icon(Icons.refresh, color: UIConfig.downloadPageGridTextColor),
+          ),
+        ),
+      );
+    }
+
     return GestureDetector(
       onTap: () {
         downloadProgress.downloadStatus == DownloadStatus.paused

@@ -58,6 +58,8 @@ class _SettingDownloadPageState extends State<SettingDownloadPage> {
               _buildExtraGalleryScanPath(),
               if (GetPlatform.isDesktop) _buildSingleImageSavePath(),
               _buildDownloadOriginalImage(),
+              _buildAutoSaveCachedAsDownload(),
+              if (downloadSetting.autoSaveCachedAsDownload.isTrue) _buildAutoSaveCachedThreshold(context),
               _buildDefaultGalleryGroup(context),
               _buildPrioritizeRecentGalleryGroups(),
               _buildDefaultArchiveGroup(context),
@@ -129,6 +131,48 @@ class _SettingDownloadPageState extends State<SettingDownloadPage> {
         }
         downloadSetting.saveDownloadOriginalImageByDefault(value);
       },
+    );
+  }
+
+  Widget _buildAutoSaveCachedAsDownload() {
+    return SwitchListTile(
+      title: Text('autoSaveCachedAsDownload'.tr),
+      subtitle: Text('autoSaveCachedAsDownloadHint'.tr),
+      value: downloadSetting.autoSaveCachedAsDownload.value,
+      onChanged: downloadSetting.saveAutoSaveCachedAsDownload,
+    );
+  }
+
+  /// Threshold is counted in distinct *viewed* pages, so jumping to the last
+  /// page does not immediately turn the gallery into a download record.
+  Widget _buildAutoSaveCachedThreshold(BuildContext context) {
+    return Column(
+      children: [
+        ListTile(
+          title: Text('autoSaveCachedThreshold'.tr),
+          subtitle: Text('autoSaveCachedThresholdHint'.tr),
+          trailing: Text(
+            '${downloadSetting.autoSaveCachedThreshold.value}%',
+            style: UIConfig.settingPageListTileTrailingTextStyle(context),
+          ),
+        ),
+        Row(
+          children: [
+            const SizedBox(width: 16),
+            Expanded(
+              child: Slider(
+                value: downloadSetting.autoSaveCachedThreshold.value.toDouble(),
+                min: 0,
+                max: 100,
+                divisions: 20,
+                label: '${downloadSetting.autoSaveCachedThreshold.value}%',
+                onChanged: (double value) => downloadSetting.saveAutoSaveCachedThreshold(value.round()),
+              ),
+            ),
+            const SizedBox(width: 16),
+          ],
+        ),
+      ],
     );
   }
 

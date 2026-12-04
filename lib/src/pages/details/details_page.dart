@@ -889,6 +889,7 @@ class DetailsPage extends StatelessWidget with Scroll2TopPageMixin {
               _buildHHButton(context),
               _buildSimilarButton(context),
               _buildTorrentButton(context),
+              _buildCacheToDownloadButton(context),
               // _buildStatisticButton(context),
             ],
           ).enableMouseDrag(withScrollBar: false),
@@ -1195,6 +1196,41 @@ class DetailsPage extends StatelessWidget with Scroll2TopPageMixin {
             ),
           ),
           onPressed: disabled || state.galleryDetails!.torrentCount == '0' ? null : logic.handleTapTorrent,
+        );
+      },
+    );
+  }
+
+  /// One-tap "turn what I already read into a download and finish it": no
+  /// group / original-image dialog, no reading-progress threshold. Pages whose
+  /// bytes are already in the image cache are copied instead of re-downloaded,
+  /// so this is usually much cheaper than the regular download button.
+  Widget _buildCacheToDownloadButton(BuildContext context) {
+    return GetBuilder<DetailsPageLogic>(
+      id: DetailsPageLogic.detailsId,
+      global: false,
+      init: logic,
+      builder: (_) {
+        int? gid = state.galleryDetails?.galleryUrl.gid ?? state.gallery?.galleryUrl.gid;
+        GalleryDownloadInfo? downloaded = gid == null ? null : galleryDownloadService.galleryDownloadInfos[gid];
+        bool completed = downloaded?.downloadProgress.downloadStatus == DownloadStatus.downloaded;
+        bool disabled = gid == null || completed;
+
+        return IconTextButton(
+          width: UIConfig.detailsPageActionExtent,
+          icon: Icon(
+            downloaded == null ? Icons.download_for_offline_outlined : Icons.download_done_outlined,
+            color: disabled ? UIConfig.detailsPageActionDisabledIconColor(context) : UIConfig.detailsPageActionIconColor(context),
+          ),
+          text: Text(
+            'cacheToDownload'.tr,
+            style: TextStyle(
+              fontSize: UIConfig.detailsPageActionTextSize,
+              color: disabled ? UIConfig.detailsPageActionDisabledIconColor(context) : UIConfig.detailsPageActionTextColor(context),
+              height: 1,
+            ),
+          ),
+          onPressed: disabled ? null : logic.handleTapCacheToDownload,
         );
       },
     );

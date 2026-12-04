@@ -351,6 +351,54 @@ class DetailsPageLogic extends GetxController with LoginRequiredMixin, Scroll2To
     return getDetails(refreshPageImmediately: false, useCacheIfAvailable: false);
   }
 
+  /// Turn what the user already read (and therefore already has in the image
+  /// cache) into a download, then immediately finish the missing pages.
+  ///
+  /// Unlike [handleTapDownload] this never asks for a group or image quality
+  /// and works regardless of the "auto save while reading" threshold. Pages
+  /// whose bytes are still in the cache are copied by
+  /// `tryLoadFromCacheInsteadDownload`, so no traffic is spent twice.
+  Future<void> handleTapCacheToDownload() async {
+    GalleryDownloadInfo? downloaded = galleryDownloadService.galleryDownloadInfos[state.galleryUrl.gid];
+
+    /// Already complete (or a record is already being filled): just resume /
+    /// complete it instead of creating a second record.
+    if (downloaded != null) {
+      if (downloaded.downloadProgress.downloadStatus == DownloadStatus.downloaded) {
+        toast('alreadyDownloaded'.tr);
+        return;
+      }
+      await galleryDownloadService.continueCacheOnlyDownload(downloaded);
+      toast('${'beginToDownload'.tr}： ${state.galleryUrl.gid}', isCenter: false);
+      return;
+    }
+
+    if (state.galleryDetails == null && state.gallery == null) {
+      return;
+    }
+
+    GalleryDownloadRequest request = GalleryDownloadRequest(
+      gid: state.galleryDetails?.galleryUrl.gid ?? state.gallery!.galleryUrl.gid,
+      token: state.galleryDetails?.galleryUrl.token ?? state.gallery!.galleryUrl.token,
+      title: mainTitleText,
+      category: state.galleryDetails?.category ?? state.gallery!.category,
+      pageCount: state.galleryDetails?.pageCount ?? state.gallery!.pageCount!,
+      galleryUrl: state.galleryDetails?.galleryUrl.url ?? state.gallery!.galleryUrl.url,
+      uploader: state.galleryDetails?.uploader ?? state.gallery?.uploader,
+      publishTime: state.galleryDetails?.publishTime ?? state.gallery!.publishTime,
+      downloadOriginalImage: false,
+      group: downloadSetting.defaultGalleryGroup.value ?? 'default'.tr,
+      tags: state.galleryDetails != null ? tagMap2TagString(state.galleryDetails!.tags) : tagMap2TagString(state.gallery!.tags),
+      tagRefreshTime: DateTime.now().toString(),
+    );
+
+    await downloadSetting.saveRecentGalleryGroup(request.group);
+    await galleryDownloadService.downloadGallery(request);
+
+    updateGlobalGalleryStatus();
+    toast('${'beginToDownload'.tr}： ${request.gid}', isCenter: false);
+  }
+
   Future<void> handleTapDownload() async {
     GalleryDownloadInfo? galleryDownloadedData = galleryDownloadService.galleryDownloadInfos[state.galleryUrl.gid];
     GalleryDownloadProgress? downloadProgress = galleryDownloadService.galleryDownloadInfos[state.galleryUrl.gid]?.downloadProgress;

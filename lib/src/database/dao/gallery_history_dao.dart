@@ -25,6 +25,12 @@ class GalleryHistoryDao {
         .get();
   }
 
+  /// Single history row by gid, null when the gallery was never opened through
+  /// its details page (so no metadata snapshot exists).
+  static Future<GalleryHistoryV2Data?> selectByGid(int gid) {
+    return (appDb.select(appDb.galleryHistoryV2)..where((tbl) => tbl.gid.equals(gid))).getSingleOrNull();
+  }
+
   static Future<int> replaceHistory(GalleryHistoryV2Data history) {
     return appDb.into(appDb.galleryHistoryV2).insertOnConflictUpdate(history);
   }
