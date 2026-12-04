@@ -47,3 +47,6 @@ app.*.map.json
 
 /lib/src/firebase_options.dart
 /assets/sentry_dsn
+
+# local build products (see docs/BUILD-JHENTAI.md)
+/artifacts/

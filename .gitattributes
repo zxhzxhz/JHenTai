@@ -1,0 +1,3 @@
+# Shell scripts must stay LF: they are executed on the macOS build VM and
+# CRLF breaks `sh script.sh` with "syntax error near unexpected token".
+*.sh    text eol=lf
